@@ -72,20 +72,27 @@ object Ring {
         finally { data.recycle(); reply.recycle() }
     }
 
-    @Synchronized
-    private fun send(cmd: String): Boolean {
-        if (mode != "helper" && directSend(cmd)) { mode = "direct"; return true }
-        mode = "helper"
-        return helperSend(cmd)
+    private val lock = Any()
+
+    /** Direct call first (no helper needed on HyperOS 4); the ADB helper is only a fallback. */
+    private fun send(cmd: String): Boolean = synchronized(lock) {
+        if (directSend(cmd)) { mode = "direct"; return true }
+        if (helperSend(cmd)) { mode = "helper"; return true }
+        mode = "none"; false
     }
+
+    /** Resolve the service once in the background so the first tap is instant. */
+    fun prewarm() { Thread { synchronized(lock) { directBinder() } }.start() }
 
     private fun helperSend(cmd: String): Boolean {
         repeat(2) {
             try {
                 if (socket == null) {
-                    token = File(Server.TOKEN_FILE).readText().trim()
+                    val tf = File(Server.TOKEN_FILE)
+                    if (!tf.exists()) return false
+                    token = tf.readText().trim()
                     val s = Socket()
-                    s.connect(InetSocketAddress("127.0.0.1", Server.PORT), 500)
+                    s.connect(InetSocketAddress("127.0.0.1", Server.PORT), 300)
                     s.soTimeout = 2000
                     socket = s
                     reader = s.getInputStream().bufferedReader()
@@ -168,10 +175,7 @@ object Ring {
                 }
             }
         }
-        handler.post {
-            common(0)
-            handler.post(tick)
-        }
+        handler.post(tick)
     }
 
     // ---------------------------------------------------------------- sequences

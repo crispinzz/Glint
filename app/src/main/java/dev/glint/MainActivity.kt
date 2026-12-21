@@ -52,6 +52,7 @@ class MainActivity : Activity() {
         window.statusBarColor = bg
         window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        Ring.prewarm()
         setContentView(buildUi())
         restore()
     }
@@ -63,12 +64,22 @@ class MainActivity : Activity() {
         store.power = dial.power
     }
 
+    /** Push the current colour/effect to the ring right away (turns it on if it was off). */
     private fun apply() {
+        if (!dial.power) dial.setPower(true)
+        send()
+    }
+
+    /** Power button: on = resume the current look, off = turn the ring off. Nothing else. */
+    private fun power(on: Boolean) {
+        if (on) send() else { Ring.off(); persistMain(); updateSubtitle() }
+    }
+
+    private fun send() {
         updateSubtitle()
         persistMain()
-        if (!dial.power) return
-        if (!ready) { refreshStatus(); toast("Anel de LED não encontrado neste aparelho"); return }
         Ring.play(dial.effect, dial.color, dial.brightness, dial.speed)
+        if (!ready) refreshStatus()
     }
 
     private fun refreshStatus() {
@@ -127,10 +138,10 @@ class MainActivity : Activity() {
                 val now = SystemClock.uptimeMillis()
                 updateSubtitle()
                 // live preview on the ring while dragging, throttled
-                if (released || now - lastLive > 180) { lastLive = now; apply() }
+                if (released || now - lastLive > 60) { lastLive = now; apply() }
             }
             onBrightness = { _, released -> updateSubtitle(); if (released) apply() }
-            onPower = { on -> if (on) apply() else { Ring.off(); persistMain(); updateSubtitle() } }
+            onPower = { on -> power(on) }
         }
         root.addView(dial, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
 
@@ -301,7 +312,6 @@ class MainActivity : Activity() {
 
     private fun startSequence(seq: Sequence) {
         if (!dial.power) { dial.setPower(true); persistMain() }
-        if (!ready) { refreshStatus(); toast("Anel de LED não encontrado neste aparelho"); return }
         Ring.playSequence(seq, dial.brightness, dial.speed)
         subtitle.text = "▶ ${seq.name} · ${seq.steps.size} passos"
     }
