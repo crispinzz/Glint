@@ -79,7 +79,6 @@ class GlintService : Service() {
         }
         if (key == active) return
         active = key
-        Ring.hideSystemLight = store.hideSystemLight
         when (key) {
             "main" -> if (store.power) Ring.apply(this, store.main) else Ring.off()
             "music" -> Ring.playMusic(this, store.main.brightness)

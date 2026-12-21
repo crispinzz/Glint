@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var savedSeqs: LinearLayout
     private lateinit var profileList: LinearLayout
     private lateinit var autoSwitch: Switch
+    private lateinit var bgCard: LinearLayout
     private val draft = mutableListOf<Step>()
     private var stepSeconds = 3
 
@@ -53,7 +54,6 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         Ring.prewarm()
-        Ring.hideSystemLight = store.hideSystemLight
         setContentView(buildUi())
         restore()
     }
@@ -233,10 +233,6 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar?) = apply()
             })
         })
-        switchRow(box, "Esconder luz de carregamento", "Ao desligar, o anel fica apagado em vez de mostrar a luz do sistema", store.hideSystemLight) { on ->
-            store.hideSystemLight = on; Ring.hideSystemLight = on
-            if (!dial.power) Ring.off()
-        }
         box.addView(caption("Dica: arraste para cima/baixo no centro do anel para mudar o brilho. Segure uma cor salva para apagá-la."))
         return box
     }
@@ -367,12 +363,14 @@ class MainActivity : Activity() {
             }
             if (on && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-            store.automation = on; GlintService.sync(this)
+            store.automation = on; GlintService.sync(this); drawBackgroundCard()
         }
         switchRow(box, "Ritmo inteligente em apps de música", "Pulsa com a batida no Spotify, YouTube Music…", store.musicAuto) { on ->
             if (on) askMic()
             store.musicAuto = on; GlintService.sync(this)
         }
+        bgCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(bgCard)
         box.addView(chip("+ Adicionar app") { pickApp() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10) })
         box.addView(caption("Perfis · segure para remover"))
         profileList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -387,8 +385,33 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun batteryFree() =
+        getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    /** HyperOS freezes background apps; per-app profiles need these two standard permissions. */
+    private fun drawBackgroundCard() {
+        bgCard.removeAllViews()
+        if (!store.automation) return
+        bgCard.addView(caption("Para os perfis funcionarem com o Glint fechado, o HyperOS precisa deixar ele rodar em segundo plano:"))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(chip(if (batteryFree()) "✓ Bateria sem restrições" else "Bateria: sem restrições") {
+            if (!batteryFree()) runCatching {
+                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName")))
+            }
+        })
+        row.addView(chip("Início automático") {
+            val miui = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+            runCatching { startActivity(miui) }.onFailure {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+            }
+            toast("Ative o Glint na lista")
+        })
+        bgCard.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+    }
+
     private fun refreshProfiles() {
         if (!::profileList.isInitialized) return
+        drawBackgroundCard()
         autoSwitch.isChecked = store.automation && GlintService.hasUsageAccess(this)
         profileList.removeAllViews()
         val pm = packageManager

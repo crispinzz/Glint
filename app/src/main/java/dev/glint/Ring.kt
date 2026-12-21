@@ -120,20 +120,14 @@ object Ring {
     private fun packed(a: Int, b: Int) = ((a and 0xFFFF) shl 16) or (b and 0xFFFF)
 
     /** Stops any effect and turns the ring off. */
-    /** When true, "off" keeps a black light on top so the system charging light stays hidden. */
-    @Volatile var hideSystemLight = true
-
-    /** Turns the ring off. Returns through [lastOk] whether the LED service accepted it. */
+    /**
+     * Turns the ring off: releases Glint's light. Whatever the system shows underneath
+     * (e.g. HyperOS' charging indicator) is the system's business, not overridden here.
+     */
     fun off() {
         stopSequence(); music?.stop(); music = null
         handler.removeCallbacksAndMessages(null)
-        val dark = object : Runnable {
-            override fun run() {
-                lastOk = custom(0, 0, MAX_MS, 0)
-                if (hideSystemLight) handler.postDelayed(this, MAX_MS - 3000L)
-            }
-        }
-        handler.post { common(0); handler.post(dark) }
+        handler.post { common(0); lastOk = custom(0, 0, 3000, 0) }
     }
 
     @Volatile var lastOk = true; private set
