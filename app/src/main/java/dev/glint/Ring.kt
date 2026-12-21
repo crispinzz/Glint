@@ -114,6 +114,7 @@ object Ring {
 
     /** Stops any effect and turns the ring off. */
     fun off() {
+        stopSequence(); music?.stop(); music = null
         handler.removeCallbacksAndMessages(null)
         handler.post {
             common(0)
@@ -128,6 +129,11 @@ object Ring {
      * @param durationSec 0 = until stopped
      */
     fun play(effect: Effect, color: Int, brightness: Int, speed: Int, durationSec: Int = 0) {
+        stopSequence(); music?.stop(); music = null
+        playStep(effect, color, brightness, speed, durationSec)
+    }
+
+    private fun playStep(effect: Effect, color: Int, brightness: Int, speed: Int, durationSec: Int = 0) {
         handler.removeCallbacksAndMessages(null)
         val level = brightness.coerceIn(1, 100) / 100.0
         val start = System.currentTimeMillis()
@@ -165,6 +171,51 @@ object Ring {
         handler.post {
             common(0)
             handler.post(tick)
+        }
+    }
+
+    // ---------------------------------------------------------------- sequences
+
+    private val seqHandler = Handler(android.os.Looper.getMainLooper())
+    @Volatile var playingSequence: Long = 0; private set
+
+    /** Plays the steps one after another, looping forever. */
+    fun playSequence(seq: Sequence, brightness: Int, speed: Int) {
+        stopSequence(); music?.stop(); music = null
+        if (seq.steps.isEmpty()) return
+        playingSequence = seq.id
+        var i = 0
+        val next = object : Runnable {
+            override fun run() {
+                val st = seq.steps[i % seq.steps.size]; i++
+                playStep(st.effect, st.color, brightness, speed)
+                seqHandler.postDelayed(this, st.seconds * 1000L)
+            }
+        }
+        seqHandler.post(next)
+    }
+
+    private fun stopSequence() { seqHandler.removeCallbacksAndMessages(null); playingSequence = 0 }
+
+    // ---------------------------------------------------------------- music
+
+    private var music: MusicReactor? = null
+
+    fun playMusic(ctx: android.content.Context, brightness: Int) {
+        stopSequence(); handler.removeCallbacksAndMessages(null)
+        if (music != null) return
+        music = MusicReactor(ctx.applicationContext, brightness) { c -> handler.post { custom(c, 0, 4000, 0) } }
+            .also { if (!it.start()) { music = null; playStep(Effect.RAINBOW, 0, brightness, 6) } }
+    }
+
+    // ---------------------------------------------------------------- looks
+
+    fun apply(ctx: android.content.Context, look: Look) {
+        when (look.kind) {
+            "sequence" -> Store(ctx).sequence(look.sequenceId)?.let { playSequence(it, look.brightness, look.speed) }
+                ?: play(look.effect, look.color, look.brightness, look.speed)
+            "music" -> playMusic(ctx, look.brightness)
+            else -> play(look.effect, look.color, look.brightness, look.speed)
         }
     }
 }

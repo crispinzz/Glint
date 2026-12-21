@@ -24,7 +24,8 @@ Sem root. Sem PC. Sem Shizuku. Só instalar e usar.
 <div align="center">
 <img src="docs/img/on.png" width="200" alt="Anel ligado" />
 <img src="docs/img/effects.png" width="200" alt="Efeitos" />
-<img src="docs/img/palette.png" width="200" alt="Paleta" />
+<img src="docs/img/sequences.png" width="200" alt="Sequências" />
+<img src="docs/img/apps.png" width="200" alt="Perfis por app" />
 </div>
 
 ## Recursos
@@ -34,6 +35,10 @@ Sem root. Sem PC. Sem Shizuku. Só instalar e usar.
 - ✨ **10 efeitos** com prévia animada idêntica ao que o LED faz
 - 🎛️ **Velocidade ajustável** para todos os efeitos
 - 💾 **Paleta** – salve suas cores favoritas (segure para apagar)
+- 🔁 **Sequências** – monte uma fila de cores/efeitos que tocam um após o outro, em loop
+- 📱 **Perfis por app** – cada app aberto pode ter sua cor, efeito ou sequência
+- 🎵 **Ritmo inteligente** – em apps de música o anel pulsa com a batida (detecção de graves em tempo real)
+- 🔄 **Volta sozinho** após reiniciar o celular
 - ⚡ **Leve** – app nativo em Kotlin, sem bibliotecas, APK < 3 MB
 
 ## Efeitos
@@ -55,6 +60,8 @@ Sem root. Sem PC. Sem Shizuku. Só instalar e usar.
 | **Root** | ❌ não precisa |
 | **Modo desenvolvedor / Depuração USB** | ❌ não precisa |
 | **PC / Shizuku** | ❌ não precisa |
+| **Acesso de uso** | só para *Perfis por app* (o Android pede na primeira vez) |
+| **Microfone/áudio** | só para o *Ritmo de música* — o app analisa o som que o celular toca, nada é gravado ou enviado |
 
 Outros Xiaomi/POCO/Redmi com anel de LED e HyperOS 4 provavelmente funcionam — abra uma *issue* contando o resultado.
 

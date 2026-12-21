@@ -57,6 +57,7 @@ class DialView(context: Context) : View(context) {
     init { setLayerType(LAYER_TYPE_HARDWARE, null) }
 
     fun setHue(h: Float) { hue = h; invalidate() }
+    fun setBrightness(b: Int) { brightness = b.coerceIn(5, 100); invalidate() }
     fun setPower(on: Boolean, animate: Boolean = true) {
         if (on == power) return
         power = on
