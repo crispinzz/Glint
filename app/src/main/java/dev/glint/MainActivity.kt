@@ -53,6 +53,7 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         Ring.prewarm()
+        Ring.hideSystemLight = store.hideSystemLight
         setContentView(buildUi())
         restore()
     }
@@ -232,6 +233,10 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar?) = apply()
             })
         })
+        switchRow(box, "Esconder luz de carregamento", "Ao desligar, o anel fica apagado em vez de mostrar a luz do sistema", store.hideSystemLight) { on ->
+            store.hideSystemLight = on; Ring.hideSystemLight = on
+            if (!dial.power) Ring.off()
+        }
         box.addView(caption("Dica: arraste para cima/baixo no centro do anel para mudar o brilho. Segure uma cor salva para apagá-la."))
         return box
     }

@@ -71,6 +71,10 @@ class Store(ctx: Context) {
         get() = p.getBoolean("musicAuto", true)
         set(v) = p.edit().putBoolean("musicAuto", v).apply()
 
+    var hideSystemLight: Boolean
+        get() = p.getBoolean("hideSystemLight", true)
+        set(v) = p.edit().putBoolean("hideSystemLight", v).apply()
+
     // ---- what the user set on the main screen (restored when leaving a profiled app)
     var power: Boolean
         get() = p.getBoolean("power", false)

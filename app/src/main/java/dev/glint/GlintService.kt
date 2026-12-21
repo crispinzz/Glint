@@ -36,15 +36,24 @@ class GlintService : Service() {
         store = Store(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("auto", "Automação do anel", NotificationManager.IMPORTANCE_MIN))
-        val n = Notification.Builder(this, "auto")
-            .setSmallIcon(R.drawable.ic_launcher_fg)
-            .setContentTitle("Glint")
-            .setContentText("Perfis por app ativos")
-            .setOngoing(true)
-            .build()
-        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+            (if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+        // the microphone type can't be claimed from the background (e.g. at boot): fall back
+        try { startForeground(1, note("Perfis por app ativos"), type) }
+        catch (_: Throwable) { startForeground(1, note("Perfis por app ativos"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) }
         h.post(poll)
     }
+
+    private fun note(text: String): Notification = Notification.Builder(this, "auto")
+        .setSmallIcon(R.drawable.ic_launcher_fg)
+        .setContentTitle("Glint")
+        .setContentText(text)
+        .setOngoing(true)
+        .build()
+
+    private fun report(text: String) =
+        getSystemService(NotificationManager::class.java).notify(1, note(text))
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         active = null; current = null      // re-evaluate immediately (profiles may have changed)
@@ -70,11 +79,18 @@ class GlintService : Service() {
         }
         if (key == active) return
         active = key
+        Ring.hideSystemLight = store.hideSystemLight
         when (key) {
             "main" -> if (store.power) Ring.apply(this, store.main) else Ring.off()
             "music" -> Ring.playMusic(this, store.main.brightness)
             else -> Ring.apply(this, profile!!)
         }
+        // check a moment later whether the LED service accepted the call from the background
+        h.postDelayed({
+            val name = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)) }.getOrDefault(pkg)
+            val what = when (key) { "main" -> "padrão"; "music" -> "ritmo da música"; else -> "perfil" }
+            report(if (Ring.lastOk) "$name → $what ✓" else "$name → $what ✗ o sistema recusou a luz")
+        }, 700)
     }
 
     private fun isMusicApp(pkg: String): Boolean = runCatching {

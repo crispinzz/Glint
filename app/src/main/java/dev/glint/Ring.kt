@@ -120,14 +120,23 @@ object Ring {
     private fun packed(a: Int, b: Int) = ((a and 0xFFFF) shl 16) or (b and 0xFFFF)
 
     /** Stops any effect and turns the ring off. */
+    /** When true, "off" keeps a black light on top so the system charging light stays hidden. */
+    @Volatile var hideSystemLight = true
+
+    /** Turns the ring off. Returns through [lastOk] whether the LED service accepted it. */
     fun off() {
         stopSequence(); music?.stop(); music = null
         handler.removeCallbacksAndMessages(null)
-        handler.post {
-            common(0)
-            custom(0, 0, 3000, 0)
+        val dark = object : Runnable {
+            override fun run() {
+                lastOk = custom(0, 0, MAX_MS, 0)
+                if (hideSystemLight) handler.postDelayed(this, MAX_MS - 3000L)
+            }
         }
+        handler.post { common(0); handler.post(dark) }
     }
+
+    @Volatile var lastOk = true; private set
 
     /**
      * Starts an effect on the ring.
@@ -155,20 +164,20 @@ object Ring {
                 if (now >= endAt) { off(); return }
                 when (effect) {
                     Effect.SOLID -> {
-                        custom(Effect.scale(color, level), 0, left(), 0)
+                        lastOk = custom(Effect.scale(color, level), 0, left(), 0)
                         handler.postDelayed(this, (left() - 1500L).coerceAtLeast(1000))
                     }
                     Effect.BREATH -> {
                         // the LED driver fades by itself: rise<<16|hold, fall<<16|pause
                         val ramp = 2300 - speed.coerceIn(1, 10) * 180
-                        custom(Effect.scale(color, level), 0, packed(ramp, 250), packed(ramp, 350))
+                        lastOk = custom(Effect.scale(color, level), 0, packed(ramp, 250), packed(ramp, 350))
                         handler.postDelayed(this, 20_000)
                     }
                     else -> {
                         val c = Effect.scale(effect.colorAt(color, now - start, speed), level)
                         // skip duplicate frames but refresh before the auto-off timer fires
                         if (c != last || now - lastSent > 15_000) {
-                            custom(c, 0, left(), 0); last = c; lastSent = now
+                            lastOk = custom(c, 0, left(), 0); last = c; lastSent = now
                         }
                         handler.postDelayed(this, FRAME_MS)
                     }
